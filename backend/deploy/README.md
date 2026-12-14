@@ -1,5 +1,36 @@
 # Deploy
 
+## Now (since 2026-12-14): Oracle VPS, serve-only
+
+The Azure Free Trial ended on 2026-12-14. The backend now runs on an Oracle Cloud VPS (Always Free shape `VM.Standard.A1.Flex`, ARM, 1 OCPU / 6 GB, Ubuntu; public IP `129.146.52.82`, Tailscale `dev-server-1`). It **only serves**: no place lookups, no radar downloads, no curated-site refresh. Live disaster feeds (`live.geojson`, every 5 min) and the `/events` push still run.
+
+```
+browser --files + API (one host)--> nginx (host, HTTPS by certbot) --> api container 127.0.0.1:8765 --> /opt/sars/data/processed
+```
+
+| Piece | Where |
+|---|---|
+| Code | `/opt/sars/src` (`git archive` of `pyproject.toml uv.lock backend`), user `gigas` (docker group, no sudo) |
+| Data | `/opt/sars/data/processed` (3.5 GB, 4910 files, copied from the Azure VM on 2026-12-14) |
+| Secrets | `/opt/sars/.env`: `FIRMS_MAP_KEY` only |
+| Container | `compose.yaml` + `compose.serve.yaml`, service `api` only (no `sync`, no `caddy`) |
+| HTTPS | Host nginx (also serves n8n), site `/etc/nginx/sites-available/gigas-api.conf`, certificate by `certbot --nginx -d api.gigas.earth` (renews by itself) |
+| DNS | Cloudflare `A api 129.146.52.82`, proxy off |
+| Site | Worker built with `VITE_DATA_BASE=https://api.gigas.earth/` and `VITE_API_BASE=https://api.gigas.earth/` (version 74d93449; before: 57746789, Blob) |
+
+Update the code (as `gigas` over SSH, from the repo root on a laptop):
+```
+ssh gigas@<vps> 'rm -rf /opt/sars/src && mkdir -p /opt/sars/src'
+git archive HEAD pyproject.toml uv.lock backend | ssh gigas@<vps> 'tar -x -C /opt/sars/src'
+ssh gigas@<vps> 'cd /opt/sars/src && SARS_HOST=unused SARS_STORAGE=unused docker compose -p sars \
+  -f backend/deploy/compose.yaml -f backend/deploy/compose.serve.yaml --project-directory . up -d --build api'
+```
+`POST /sites` answers 404 (no `--jobs`): the site's place lookup fails; everything else works. Turning processing back on needs `ASF_EARTH_DATA_TOKEN` in `.env` and the flags from `compose.yaml`.
+
+The rest of this file describes the Azure setup (2026-11-14 to 2026-12-14), kept for history.
+
+## Azure (until 2026-12-14)
+
 One scripted target: **Azure** (`azure.sh`). Run on 2026-11-14 (`vm`, `deploy`, `seed`, `status`); `site` and `dns` are not run: the site was published from the Cloudflare dashboard instead (https://gigas-project.starl0stgaming.workers.dev). The earlier Google Cloud scripts were removed on 2026-11-14 (git history has them).
 
 ## Design
