@@ -1,0 +1,14 @@
+# Serve-only backend (Oracle VPS since 2026-12-13): data files + API, no processing.
+# Only the api service runs; the host's own nginx proxies api.gigas.earth to 127.0.0.1:8765. From the repo root:
+#   SARS_HOST=unused SARS_STORAGE=unused docker compose -p sars -f backend/deploy/compose.yaml \
+#     -f backend/deploy/compose.serve.yaml --project-directory . up -d --build api
+services:
+  api:
+    environment:
+      # No --jobs/--public/--watch-hours: no lookups or radar downloads; live feeds only.
+      SARS_SERVE_FLAGS: --live-minutes 5
+      # No storage copy: browsers read files from this server, so pushes need not wait.
+      SARS_SYNC_MARKER: ""
+    mem_limit: 2g
+    ports:
+      - "127.0.0.1:8765:8080"
